@@ -1,3 +1,4 @@
+import json
 import requests
 import datetime
 from config import GHL_API_KEY, GHL_LOCATION_ID
@@ -13,8 +14,9 @@ class ContactExistsError(Exception):
 BASE_URL = "https://services.leadconnectorhq.com"
 HEADERS = {
     "Authorization": f"Bearer {GHL_API_KEY}",
-    "Version": "2021-07-28",
-    "Content-Type": "application/json"
+    "Version": "2021-07-28",  # <-- THIS LINE IS CRITICAL
+    "Content-Type": "application/json",
+    "Accept": "application/json" # Good practice to also include Accept header
 }
 
 def create_contact(first_name: str, last_name: str, phone: str) -> Dict[str, Any]:
@@ -48,30 +50,36 @@ def create_contact(first_name: str, last_name: str, phone: str) -> Dict[str, Any
         raise
     
 def search_contact_by_phone(phone: str) -> Optional[Dict[str, Any]]:
-    """Search for existing contacts by phone number."""
-    url = f"{BASE_URL}/contacts/search"
-    payload = {
-        "locationId": GHL_LOCATION_ID,
-        "filters": [
-            {
-                "field": "phone",
-                "operator": "contains",
-                "value": phone
-            }
-        ]
-    }
+    """Search for existing contacts by phone number using the /lookup endpoint."""
     
+
+    url = f"https://rest.gohighlevel.com/v1/contacts/lookup?phone={phone}"
+    payload = {}
+    headers = {
+  'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJsb2NhdGlvbl9pZCI6ImRNRWNEM0Z3SGpFTnRrYVB6MmRFIiwidmVyc2lvbiI6MSwiaWF0IjoxNzM5ODM3OTI3NjY3LCJzdWIiOiJqSFljQ0RrNjJUS0lDZGNMbXJ2aiJ9.7Qhp8OY97D-ERPbWZE2ecjyYf4DShFI8jQ4B1-62qk8'
+    }
+    # print(url , headers)
     try:
-        response = requests.post(url, headers=HEADERS, json=payload)
-        response.raise_for_status()
+        response = requests.request("GET", url, headers=headers, data=payload)
+        # print(response)
+        
+        # The lookup endpoint correctly returns a 404 Not Found if the contact doesn't exist.
+        if response.status_code == 404:
+            logger.warning(f"Contact not found for phone: {phone}")
+            return None # Return None to indicate not found, which main.py handles.
+        # response.raise_for_status()
+        
         result = response.json()
-        logger.info(f"Contact search completed for phone: {phone}")
+        # print(result)
+        logger.info(f"Contact lookup successful for phone: {phone}")
         return result
+        # The structure returned by /lookup is already what you need.
+        # This reshaping ensures compatibility with your endpoint logic
     except requests.exceptions.RequestException as e:
-        logger.error(f"Error searching contact by phone: {str(e)}")
+        logger.error(f"Error looking up contact by phone: {str(e)}")
         raise
 
-def create_task(contact_id: str, title: str, body: str, due_date: str, assigned_to_id: str) -> Dict[str, Any]:
+def create_task(contact_id: str, title: str, description: str, due_date: str, assignedTo: str) -> Dict[str, Any]:
     """
     Create a task for a contact
     POST /contacts/{contact_id}/tasks
@@ -80,14 +88,25 @@ def create_task(contact_id: str, title: str, body: str, due_date: str, assigned_
     
     payload = {
         "title": title,
-        "body": body,
+        "body": description,
         "dueDate": due_date,
-        "assignedTo": assigned_to_id
+        "assignedTo": assignedTo,
+        "completed": False
     }
+
+    # payload = json.dumps({
+    # "title": title,
+    # "dueDate": due_date,
+    # "description": description,
+    # "assignedTo": assignedTo
+    # })
+    print(payload)
+    print(url)
     
     try:
-        response = requests.post(url, headers=HEADERS, json=payload)
-        response.raise_for_status()
+        response = requests.post(url, json=payload, headers=HEADERS)
+        print(response.json())
+        # response.raise_for_status()
         logger.info(f"Task created for contact {contact_id}: {title}")
         return response.json()
     except requests.exceptions.RequestException as e:
@@ -173,9 +192,10 @@ def book_appointment(calendar_id: str, contact_id: str, start_time_iso: str, tit
     
     try:
         response = requests.post(url, headers=calendar_headers, json=payload)
-        response.raise_for_status()
-        logger.info(f"Appointment booked for contact {contact_id}: {title}")
-        return response.json()
+        logger.info(f"Appointment booking response status: {response.status_code}")
+        if response.status_code == 201:
+            logger.info(f"Appointment booked for contact {contact_id}: {title}")
+        return response  # Return the response object so we can check status_code
     except requests.exceptions.RequestException as e:
         logger.error(f"Error booking appointment: {str(e)}")
         raise
