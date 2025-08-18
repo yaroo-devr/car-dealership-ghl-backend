@@ -31,22 +31,32 @@ class CreateContactRequest(BaseModel):
     phone: str
 
 class SearchContactRequest(BaseModel):
-    phone: str
+    number: str
 
 class BookAppointmentArgs(BaseModel):
     contact_id: str
     cluster: str
-    date_and_time: str
+    startTime: str
+    endTime: str
     first_name: str
-    device_type: Optional[str] = None
-    device_manufacturer: Optional[str] = None
+    title: str  # Title for the appointment
+    # device_type: Optional[str] = None
+    # device_manufacturer: Optional[str] = None
 
 class CallPayload(BaseModel):
     transcript: str
 
 class BookAppointmentPayload(BaseModel):
-    args: BookAppointmentArgs
-    call: CallPayload
+    cluster: str
+    title: str
+    startTime: str
+    endTime: str
+    contact_id: str
+    first_name: Optional[str] = None
+    phone: Optional[str] = None
+    reason: Optional[str] = None
+    # device_type: Optional[str] = None
+    # device_manufacturer: Optional[str] = None
 
 class RequestCallbackRequest(BaseModel):
     first_name: str
