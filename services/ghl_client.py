@@ -303,6 +303,7 @@ def get_free_slots_with_date_resolution(date_query: str, service: str, current_d
     """
     Get available appointment slots for a calendar with date resolution
     This function combines date resolution with calendar availability checking.
+    Now returns slots for the target date and the next 2 days (3 days total).
     
     Args:
         date_query: Natural language date query (e.g., "tomorrow", "Monday", "next Friday")
@@ -311,7 +312,7 @@ def get_free_slots_with_date_resolution(date_query: str, service: str, current_d
     
     Returns:
         Dict containing:
-        - free_slots: Available time slots from the calendar API
+        - free_slots: Available time slots from the calendar API for 3 days
         - resolved_date: The resolved date in YYYY-MM-DD format
         - day_name: Day name of the resolved date
         - service: The service cluster name
@@ -334,27 +335,30 @@ def get_free_slots_with_date_resolution(date_query: str, service: str, current_d
         if not calendar_id:
             raise ValueError(f"Invalid service cluster: {service}")
         
-        # Step 4: Prepare start and end timestamps for the resolved date
+        # Step 4: Prepare start and end timestamps for 3 days starting from resolved date
         berlin_tz = datetime.timezone(datetime.timedelta(hours=2))  # UTC+2 for Berlin
         start_dt = datetime.datetime.combine(resolved_date, datetime.time.min, tzinfo=berlin_tz)
-        end_dt = datetime.datetime.combine(resolved_date, datetime.time.max, tzinfo=berlin_tz)
+        
+        # End date is 3 days after the resolved date (to include next 2 days)
+        end_date = resolved_date + datetime.timedelta(days=2)
+        end_dt = datetime.datetime.combine(end_date, datetime.time.max, tzinfo=berlin_tz)
         
         # Convert to epoch milliseconds (GHL API expects milliseconds)
         start_epoch = int(start_dt.timestamp() * 1000)
         end_epoch = int(end_dt.timestamp() * 1000)
         
-        # Step 5: Get free slots from GHL API
-        logger.info(f"Getting free slots for calendar {calendar_id} on {resolved_date_str}")
+        # Step 5: Get free slots from GHL API for the 3-day period
+        logger.info(f"Getting free slots for calendar {calendar_id} from {resolved_date_str} to {end_date.strftime('%Y-%m-%d')}")
         free_slots = get_free_slots(calendar_id, start_epoch, end_epoch)
         
-        # Step 6: Prepare the combined response (only free_slots, resolved_date, and day_name)
+        # Step 6: Prepare the combined response
         response = {
             "free_slots": free_slots,
             "resolved_date": resolved_date_str,
             "day_name": day_name
         }
         
-        logger.info(f"Successfully retrieved free slots for {resolved_date_str} ({day_name}) - Service: {service}")
+        logger.info(f"Successfully retrieved free slots for {resolved_date_str} ({day_name}) and next 2 days - Service: {service}")
         return response
         
     except Exception as e:

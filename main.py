@@ -30,6 +30,41 @@ CORS(app)  # Enable CORS for all routes
 # Configure logging
 logging.basicConfig(level=logging.INFO, filename="app.log")
 
+def format_date_for_vapi(date_str: str) -> str:
+    """
+    Convert date from 'YYYY-MM-DD' format to 'Day, Month DD, YYYY' format for VAPI
+    e.g., '2025-09-06' -> 'Saturday, September 06, 2025'
+    """
+    try:
+        date_obj = datetime.datetime.strptime(date_str, '%Y-%m-%d').date()
+        return date_obj.strftime('%A, %B %d, %Y')
+    except ValueError:
+        return date_str  # Return original if parsing fails
+
+def format_time_for_vapi(time_str: str) -> str:
+    """
+    Convert time from 24-hour format to 12-hour format with AM/PM for VAPI
+    e.g., '14:30' -> '2:30 PM'
+    """
+    try:
+        time_obj = datetime.datetime.strptime(time_str, '%H:%M').time()
+        return time_obj.strftime('%I:%M %p').lstrip('0')  # Remove leading zero from hour
+    except ValueError:
+        return time_str  # Return original if parsing fails
+
+def format_datetime_for_vapi(datetime_str: str) -> str:
+    """
+    Convert datetime from 'YYYY-MM-DD HH:MM' format to 'Day, Month DD, YYYY at H:MM AM/PM'
+    e.g., '2025-09-06 14:30' -> 'Saturday, September 06, 2025 at 2:30 PM'
+    """
+    try:
+        dt_obj = datetime.datetime.strptime(datetime_str, '%Y-%m-%d %H:%M')
+        date_part = dt_obj.strftime('%A, %B %d, %Y')
+        time_part = dt_obj.strftime('%I:%M %p').lstrip('0')
+        return f"{date_part} at {time_part}"
+    except ValueError:
+        return datetime_str  # Return original if parsing fails
+
 def parse_slots_natively(slots_json: dict) -> Optional[str]:
     """
     Parse slots JSON natively without using OpenAI API
@@ -43,6 +78,42 @@ def parse_slots_natively(slots_json: dict) -> Optional[str]:
     if not all_slots:
         return None
     return ", ".join(sorted(list(set(all_slots))))
+
+def parse_slots_for_vapi(slots_json: dict, target_date: datetime.date) -> dict:
+    """
+    Parse slots JSON for VAPI format with 12-hour time format and organize by dates
+    Returns slots for the requested date and next 2 days (3 days total)
+    """
+    result = {}
+    
+    # Check for 3 days starting from target_date
+    for day_offset in range(3):
+        check_date = target_date + datetime.timedelta(days=day_offset)
+        date_str = check_date.strftime('%Y-%m-%d')
+        formatted_date = format_date_for_vapi(date_str)
+        
+        # Initialize the date entry
+        result[formatted_date] = {
+            "date": formatted_date,
+            "available_slots": []
+        }
+        
+        # Check if this date has slots in the API response
+        if date_str in slots_json and "slots" in slots_json[date_str]:
+            slots_for_date = []
+            for slot_iso in slots_json[date_str]["slots"]:
+                try:
+                    # Parse the ISO time and convert to 12-hour format
+                    slot_datetime = datetime.datetime.fromisoformat(slot_iso)
+                    time_12hr = slot_datetime.strftime('%I:%M %p').lstrip('0')
+                    slots_for_date.append(time_12hr)
+                except ValueError:
+                    continue
+            
+            # Sort slots and remove duplicates
+            result[formatted_date]["available_slots"] = sorted(list(set(slots_for_date)))
+    
+    return result
 
 @app.route("/create-contact", methods=["POST"])
 def create_contact_endpoint():
@@ -388,14 +459,22 @@ def check_availability_endpoint():
 
             slots = ghl_client.get_free_slots(calendar_id, start_epoch, end_epoch)
             print(f"Retrieved slots for {check_date}: {slots}")
-            # Using your efficient native parser instead of an extra OpenAI call
+            # Using your efficient native parser but convert to 12-hour format
             formatted_slots = parse_slots_natively(slots)
             
             if formatted_slots:
+                # Convert 24-hour times to 12-hour format
+                time_list = formatted_slots.split(", ")
+                time_12hr_list = [format_time_for_vapi(time_str) for time_str in time_list]
+                formatted_slots_12hr = ", ".join(time_12hr_list)
+                
+                # Format date in VAPI format
+                formatted_date = format_date_for_vapi(check_date.strftime('%Y-%m-%d'))
+                
                 if day_offset == 0:
-                    final_message = f"Dies sind alle verfügbaren Termine für {check_date.strftime('%Y-%m-%d')}:\n{formatted_slots}"
+                    final_message = f"Dies sind alle verfügbaren Termine für {formatted_date}:\n{formatted_slots_12hr}"
                 else:
-                    final_message = f"Es gab keine verfügbaren Termine am gewünschten Tag. Hier sind jedoch die verfügbaren Termine für den {check_date.strftime('%Y-%m-%d')}:\n{formatted_slots}"
+                    final_message = f"Es gab keine verfügbaren Termine am gewünschten Tag. Hier sind jedoch die verfügbaren Termine für den {formatted_date}:\n{formatted_slots_12hr}"
                 break  # Exit the loop once slots are found
 
         # 4. Format the response exactly as Vapi expects
@@ -692,7 +771,7 @@ def check_existing_appointment_endpoint():
                 end_time = appointment.get("endTime", "N/A")
                 status = appointment.get("appointmentStatus", "N/A")
                 
-                # Format the start and end times for display
+                # Format the start and end times for VAPI display
                 formatted_start = "N/A"
                 formatted_end = "N/A"
                 
@@ -700,7 +779,9 @@ def check_existing_appointment_endpoint():
                     try:
                         # Parse the datetime - API format: "2025-08-09 09:00:00"
                         start_dt = datetime.datetime.strptime(start_time, '%Y-%m-%d %H:%M:%S')
-                        formatted_start = start_dt.strftime('%Y-%m-%d %H:%M')
+                        date_part = format_date_for_vapi(start_dt.strftime('%Y-%m-%d'))
+                        time_part = format_time_for_vapi(start_dt.strftime('%H:%M'))
+                        formatted_start = f"{date_part} at {time_part}"
                     except:
                         formatted_start = start_time
                 
@@ -708,7 +789,7 @@ def check_existing_appointment_endpoint():
                     try:
                         # Parse the datetime - API format: "2025-08-09 09:30:00"
                         end_dt = datetime.datetime.strptime(end_time, '%Y-%m-%d %H:%M:%S')
-                        formatted_end = end_dt.strftime('%Y-%m-%d %H:%M')
+                        formatted_end = format_time_for_vapi(end_dt.strftime('%H:%M'))
                     except:
                         formatted_end = end_time
                 
@@ -1005,13 +1086,14 @@ def get_availability_with_date_endpoint():
     """
     Endpoint to get available appointment slots with integrated date resolution.
     Combines date resolution and calendar availability checking in one API call.
+    Returns slots for the requested date and next 2 days in VAPI format.
     
     Expected parameters:
     - date_query: Natural language date query (e.g., "tomorrow", "Monday", "next Friday")
     - service: Service cluster name 
     - current_date_iso: Current date in ISO format for date resolution reference
     
-    Returns free slots along with resolved date information.
+    Returns free slots along with resolved date information in VAPI JSON format.
     """
     try:
         data = request.get_json()
@@ -1057,39 +1139,27 @@ def get_availability_with_date_endpoint():
             current_date_iso = datetime.datetime.now().strftime('%Y-%m-%d')
             logger.info(f"No current_date_iso provided, using current date: {current_date_iso}")
 
-        # Call the new combined function
+        # Call the combined function to get slots for 3 days
         availability_result = ghl_client.get_free_slots_with_date_resolution(
             date_query=date_query,
             service=service,
             current_date_iso=current_date_iso
         )
         
-        # Parse the free slots for a readable format
-        formatted_slots = parse_slots_natively(availability_result["free_slots"])
+        # Parse the resolved target date
+        target_date = datetime.datetime.strptime(availability_result["resolved_date"], '%Y-%m-%d').date()
         
-        # Prepare the response message
-        if formatted_slots:
-            success_message = (
-                f"Verfügbare Termine für {availability_result['resolved_date']} ({availability_result['day_name']}):\n"
-                f"Zeiten: {formatted_slots}"
-            )
-        else:
-            success_message = (
-                f"Keine verfügbaren Termine für {availability_result['resolved_date']} ({availability_result['day_name']})."
-            )
+        # Parse the free slots for VAPI format (12-hour time, 3 days)
+        formatted_slots_data = parse_slots_for_vapi(availability_result["free_slots"], target_date)
         
         logger.info(f"Successfully processed availability request for '{date_query}' -> {availability_result['resolved_date']}")
         
+        # Return VAPI format with the slots data as the result
         response_payload = {
             "results": [
                 {
                     "toolCallId": tool_call_id,
-                    "result": success_message,
-                    "data": {
-                        "free_slots": availability_result["free_slots"],
-                        "resolved_date": availability_result["resolved_date"],
-                        "day_name": availability_result["day_name"]
-                    }
+                    "result": formatted_slots_data
                 }
             ]
         }
@@ -1236,14 +1306,30 @@ def handle_book_appointment(tool_call_id: str, arguments: dict):
                 title=task_title,
                 description=task_body,
                 due_date=due_date,
-                assignedTo=config.GHL_ASSIGNED_TO
+                assignedTo=config.GHL_ASSIGNED_USER_ID
             )
             logger.info(f"Emergency task created for contact {contact_id}")
         except Exception as task_error:
             logger.error(f"Error creating emergency task: {str(task_error)}")
 
     if booking_res.status_code == 201:
-        success_message = f"Der Termin wurde erfolgreich gebucht!\n\nTermindetails:\n📅 Datum: {start_time[:10]}\n⏰ Uhrzeit: {start_time[11:16]} - {end_time[11:16]}\n🔧 Service: {title}\n📍 Bereich: {cluster}"
+        # Format the date and time in VAPI format
+        try:
+            if start_time and end_time:
+                start_dt = datetime.datetime.fromisoformat(start_time.replace('Z', '+00:00'))
+                end_dt = datetime.datetime.fromisoformat(end_time.replace('Z', '+00:00'))
+                
+                formatted_date = format_date_for_vapi(start_dt.strftime('%Y-%m-%d'))
+                formatted_start_time = format_time_for_vapi(start_dt.strftime('%H:%M'))
+                formatted_end_time = format_time_for_vapi(end_dt.strftime('%H:%M'))
+                
+                success_message = f"Der Termin wurde erfolgreich gebucht!\n\nTermindetails:\n📅 Datum: {formatted_date}\n⏰ Uhrzeit: {formatted_start_time} - {formatted_end_time}\n🔧 Service: {title}\n📍 Bereich: {cluster}"
+            else:
+                success_message = f"Der Termin wurde erfolgreich gebucht!\n\nTermindetails:\n🔧 Service: {title}\n📍 Bereich: {cluster}"
+        except:
+            # Fallback to original format if parsing fails
+            success_message = f"Der Termin wurde erfolgreich gebucht!\n\nTermindetails:\n🔧 Service: {title}\n📍 Bereich: {cluster}"
+            
         response_payload = {
             "results": [
                 {
@@ -1311,7 +1397,22 @@ def handle_reschedule_appointment(tool_call_id: str, arguments: dict):
     )
 
     if reschedule_response.status_code == 200:
-        success_message = f"Der Termin wurde erfolgreich verschoben!\n\nNeue Termindetails:\n📅 Datum: {start_time[:10]}\n⏰ Uhrzeit: {start_time[11:16]} - {end_time[11:16]}\n🆔 Event ID: {event_id}"
+        # Format the date and time in VAPI format
+        try:
+            if start_time and end_time:
+                start_dt = datetime.datetime.fromisoformat(start_time.replace('Z', '+00:00'))
+                end_dt = datetime.datetime.fromisoformat(end_time.replace('Z', '+00:00'))
+                
+                formatted_date = format_date_for_vapi(start_dt.strftime('%Y-%m-%d'))
+                formatted_start_time = format_time_for_vapi(start_dt.strftime('%H:%M'))
+                formatted_end_time = format_time_for_vapi(end_dt.strftime('%H:%M'))
+                
+                success_message = f"Der Termin wurde erfolgreich verschoben!\n\nNeue Termindetails:\n📅 Datum: {formatted_date}\n⏰ Uhrzeit: {formatted_start_time} - {formatted_end_time}\n🆔 Event ID: {event_id}"
+            else:
+                success_message = f"Der Termin wurde erfolgreich verschoben!\n🆔 Event ID: {event_id}"
+        except:
+            success_message = f"Der Termin wurde erfolgreich verschoben!\n🆔 Event ID: {event_id}"
+            
         response_payload = {
             "results": [
                 {
@@ -1436,7 +1537,26 @@ def handle_get_appointments(tool_call_id: str, arguments: dict):
             # Map calendar ID to cluster name
             cluster = calendar_to_cluster.get(calendar_id, "Unbekannter Cluster")
             
-            appointments_text += f"{i}. Appointment Title: {title}\n   📅Start Time:  {start_time}\n   🆔 Event ID: {event_id}\n   📍 Cluster: {cluster}\n\n"
+            # Format start time for VAPI
+            formatted_start_time = start_time
+            try:
+                if "T" in start_time and "+" in start_time:
+                    # Format: "2025-08-21T12:45:00+02:00"
+                    start_dt = datetime.datetime.fromisoformat(start_time)
+                elif "T" in start_time:
+                    # Format: "2025-08-21T12:45:00"
+                    start_dt = datetime.datetime.fromisoformat(start_time)
+                else:
+                    # Format: "2025-08-21 12:45:00"
+                    start_dt = datetime.datetime.strptime(start_time, '%Y-%m-%d %H:%M:%S')
+                
+                formatted_date = format_date_for_vapi(start_dt.strftime('%Y-%m-%d'))
+                formatted_time = format_time_for_vapi(start_dt.strftime('%H:%M'))
+                formatted_start_time = f"{formatted_date} at {formatted_time}"
+            except Exception as e:
+                logger.error(f"Error formatting start time: {str(e)}")
+            
+            appointments_text += f"{i}. Appointment Title: {title}\n   📅 Start Time: {formatted_start_time}\n   🆔 Event ID: {event_id}\n   📍 Cluster: {cluster}\n\n"
     else:
         appointments_text = f"Keine zukünftigen Termine für Contact ID {contact_id} gefunden."
 
