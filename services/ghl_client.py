@@ -298,3 +298,65 @@ def delete_appointment(event_id: str) -> requests.Response:
     except requests.exceptions.RequestException as e:
         logger.error(f"Error deleting appointment: {str(e)}")
         raise
+
+def get_free_slots_with_date_resolution(date_query: str, service: str, current_date_iso: str) -> Dict[str, Any]:
+    """
+    Get available appointment slots for a calendar with date resolution
+    This function combines date resolution with calendar availability checking.
+    
+    Args:
+        date_query: Natural language date query (e.g., "tomorrow", "Monday", "next Friday")
+        service: Service cluster name to get the calendar ID from config
+        current_date_iso: Current date in ISO format for date resolution reference
+    
+    Returns:
+        Dict containing:
+        - free_slots: Available time slots from the calendar API
+        - resolved_date: The resolved date in YYYY-MM-DD format
+        - day_name: Day name of the resolved date
+        - service: The service cluster name
+        - calendar_id: The calendar ID used
+    """
+    from services import openai_client
+    import config
+    
+    try:
+        # Step 1: Resolve the date query using OpenAI
+        logger.info(f"Resolving date query: '{date_query}' with current date: '{current_date_iso}'")
+        resolved_date_str = openai_client.get_date_from_string(date_query, current_date_iso)
+        
+        # Step 2: Parse the resolved date
+        resolved_date = datetime.datetime.strptime(resolved_date_str, '%Y-%m-%d').date()
+        day_name = resolved_date.strftime('%A')  # Get day name (Monday, Tuesday, etc.)
+        
+        # Step 3: Get calendar ID from service cluster
+        calendar_id = config.GHL_CALENDAR_MAP.get(service)
+        if not calendar_id:
+            raise ValueError(f"Invalid service cluster: {service}")
+        
+        # Step 4: Prepare start and end timestamps for the resolved date
+        berlin_tz = datetime.timezone(datetime.timedelta(hours=2))  # UTC+2 for Berlin
+        start_dt = datetime.datetime.combine(resolved_date, datetime.time.min, tzinfo=berlin_tz)
+        end_dt = datetime.datetime.combine(resolved_date, datetime.time.max, tzinfo=berlin_tz)
+        
+        # Convert to epoch milliseconds (GHL API expects milliseconds)
+        start_epoch = int(start_dt.timestamp() * 1000)
+        end_epoch = int(end_dt.timestamp() * 1000)
+        
+        # Step 5: Get free slots from GHL API
+        logger.info(f"Getting free slots for calendar {calendar_id} on {resolved_date_str}")
+        free_slots = get_free_slots(calendar_id, start_epoch, end_epoch)
+        
+        # Step 6: Prepare the combined response (only free_slots, resolved_date, and day_name)
+        response = {
+            "free_slots": free_slots,
+            "resolved_date": resolved_date_str,
+            "day_name": day_name
+        }
+        
+        logger.info(f"Successfully retrieved free slots for {resolved_date_str} ({day_name}) - Service: {service}")
+        return response
+        
+    except Exception as e:
+        logger.error(f"Error in get_free_slots_with_date_resolution: {str(e)}")
+        raise

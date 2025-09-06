@@ -62,3 +62,30 @@ class RequestCallbackRequest(BaseModel):
     first_name: str
     phone: str
     reason: str
+
+class UnifiedContactRequest(BaseModel):
+    """Unified model for contact operations (create, search)"""
+    eventType: str  # "create", "search"
+    
+    # Required for both operations
+    phone: str
+    
+    # Optional for create, not used for search
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+
+class UnifiedAppointmentRequest(BaseModel):
+    """Unified model for all appointment operations (book, reschedule, cancel, get)"""
+    eventType: str  # "book", "reschedule", "cancel", "get"
+    
+    # Booking parameters
+    cluster: Optional[str] = None
+    title: Optional[str] = None
+    startTime: Optional[str] = None
+    endTime: Optional[str] = None
+    contact_id: Optional[str] = None
+    first_name: Optional[str] = None
+    phone: Optional[str] = None
+    
+    # Reschedule/Cancel parameters
+    eventId: Optional[str] = None  # Event ID for reschedule/cancel operations
