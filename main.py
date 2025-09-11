@@ -82,36 +82,34 @@ def parse_slots_natively(slots_json: dict) -> Optional[str]:
 def parse_slots_for_vapi(slots_json: dict, target_date: datetime.date) -> dict:
     """
     Parse slots JSON for VAPI format with 12-hour time format and organize by dates
-    Returns slots for the requested date and next 2 days (3 days total)
+    Returns slots for the requested date only (1 day)
     """
     result = {}
     
-    # Check for 3 days starting from target_date
-    for day_offset in range(3):
-        check_date = target_date + datetime.timedelta(days=day_offset)
-        date_str = check_date.strftime('%Y-%m-%d')
-        formatted_date = format_date_for_vapi(date_str)
+    # Check only for the target date (1 day)
+    date_str = target_date.strftime('%Y-%m-%d')
+    formatted_date = format_date_for_vapi(date_str)
+    
+    # Initialize the date entry
+    result[formatted_date] = {
+        "date": formatted_date,
+        "available_slots": []
+    }
+    
+    # Check if this date has slots in the API response
+    if date_str in slots_json and "slots" in slots_json[date_str]:
+        slots_for_date = []
+        for slot_iso in slots_json[date_str]["slots"]:
+            try:
+                # Parse the ISO time and convert to 12-hour format
+                slot_datetime = datetime.datetime.fromisoformat(slot_iso)
+                time_12hr = slot_datetime.strftime('%I:%M %p').lstrip('0')
+                slots_for_date.append(time_12hr)
+            except ValueError:
+                continue
         
-        # Initialize the date entry
-        result[formatted_date] = {
-            "date": formatted_date,
-            "available_slots": []
-        }
-        
-        # Check if this date has slots in the API response
-        if date_str in slots_json and "slots" in slots_json[date_str]:
-            slots_for_date = []
-            for slot_iso in slots_json[date_str]["slots"]:
-                try:
-                    # Parse the ISO time and convert to 12-hour format
-                    slot_datetime = datetime.datetime.fromisoformat(slot_iso)
-                    time_12hr = slot_datetime.strftime('%I:%M %p').lstrip('0')
-                    slots_for_date.append(time_12hr)
-                except ValueError:
-                    continue
-            
-            # Sort slots and remove duplicates
-            result[formatted_date]["available_slots"] = sorted(list(set(slots_for_date)))
+        # Sort slots and remove duplicates
+        result[formatted_date]["available_slots"] = sorted(list(set(slots_for_date)))
     
     return result
 
@@ -1086,7 +1084,7 @@ def get_availability_with_date_endpoint():
     """
     Endpoint to get available appointment slots with integrated date resolution.
     Combines date resolution and calendar availability checking in one API call.
-    Returns slots for the requested date and next 2 days in VAPI format.
+    Returns slots for the requested date only (1 day) in VAPI format.
     
     Expected parameters:
     - date_query: Natural language date query (e.g., "tomorrow", "Monday", "next Friday")
@@ -1139,7 +1137,7 @@ def get_availability_with_date_endpoint():
             current_date_iso = datetime.datetime.now().strftime('%Y-%m-%d')
             logger.info(f"No current_date_iso provided, using current date: {current_date_iso}")
 
-        # Call the combined function to get slots for 3 days
+        # Call the combined function to get slots for 1 day
         availability_result = ghl_client.get_free_slots_with_date_resolution(
             date_query=date_query,
             service=service,
@@ -1149,7 +1147,7 @@ def get_availability_with_date_endpoint():
         # Parse the resolved target date
         target_date = datetime.datetime.strptime(availability_result["resolved_date"], '%Y-%m-%d').date()
         
-        # Parse the free slots for VAPI format (12-hour time, 3 days)
+        # Parse the free slots for VAPI format (12-hour time, 1 day)
         formatted_slots_data = parse_slots_for_vapi(availability_result["free_slots"], target_date)
         
         logger.info(f"Successfully processed availability request for '{date_query}' -> {availability_result['resolved_date']}")
