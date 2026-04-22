@@ -5,6 +5,13 @@
 .env.test
 .env.production
 
+.claude
+.claude.local
+.claude.development
+.claude.test
+.claude.production
+
+
 # Python
 __pycache__/
 *.py[cod]

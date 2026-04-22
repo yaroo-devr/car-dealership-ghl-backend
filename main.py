@@ -330,7 +330,7 @@ def create_contact_endpoint():
         print(result)
         contact_id = result.get("contact", {}).get("id")
         
-        success_message = f"Der Kontakt wurde erfolgreich erstellt.\nContact ID: {contact_id}"
+        success_message = f"The contact was successfully created.\nContact ID: {contact_id}"
         response = jsonify({"success": True, "message": success_message, "contact_id": contact_id})
         
         print(f"=== OUTGOING RESPONSE FROM /create-contact ===")
@@ -340,7 +340,7 @@ def create_contact_endpoint():
         return response
         
     except ContactExistsError:
-        error_message = "Dieser Kontakt existiert bereits in der Datenbank. Bitte verwenden Sie das Tool search_contact, um dieses spezifische Profil in der Datenbank zu suchen."
+        error_message = "This contact already exists in the database. Please use the search_contact tool to find this specific profile in the database."
         error_response = jsonify({"error": error_message, "success": False})
         
         print(f"=== OUTGOING ERROR RESPONSE FROM /create-contact (ContactExistsError) ===")
@@ -389,7 +389,7 @@ def search_contact_endpoint():
 
         # Check the response structure with direct contact object
         if not search_result or not search_result.get("contact"):
-            error_message = "Der Kontakt mit dieser Telefonnummer wurde nicht gefunden."
+            error_message = "The contact with this phone number was not found."
             error_response = jsonify({"error": error_message, "success": False})
             
             print(f"=== OUTGOING ERROR RESPONSE FROM /search-contact ===")
@@ -407,14 +407,14 @@ def search_contact_endpoint():
         
         contact_info = (
             f"Contact ID: {contact.get('id')}\n"
-            f"Vorname: {contact.get('firstName')}\n"
-            f"Nachname: {contact.get('lastName')}\n"
-            f"Telefon: {contact.get('phone')}\n"
+            f"First Name: {contact.get('firstName')}\n"
+            f"Last Name: {contact.get('lastName')}\n"
+            f"Phone: {contact.get('phone')}\n"
         )
 
-        success_message = f"Hier sind die Profilinformationen:\n{contact_info}"
+        success_message = f"Here is the profile information:\n{contact_info}"
         response = jsonify({"success": True, "message": success_message, "contact": contact})
-        
+
         print(f"=== OUTGOING RESPONSE FROM /search-contact ===")
         print(response.get_json())
         print(f"=========================================")
@@ -476,7 +476,7 @@ def manage_contacts_endpoint():
             print(result)
             contact_id = result.get("contact", {}).get("id")
             
-            success_message = f"Der Kontakt wurde erfolgreich erstellt.\nContact ID: {contact_id}"
+            success_message = f"The contact was successfully created.\nContact ID: {contact_id}"
             response = jsonify({"success": True, "message": success_message, "contact_id": contact_id})
             
             print(f"=== OUTGOING RESPONSE FROM /manage-contacts (create) ===")
@@ -495,7 +495,7 @@ def manage_contacts_endpoint():
 
             # Check the response structure with direct contact object
             if not search_result or not search_result.get("contact"):
-                error_message = "Der Kontakt mit dieser Telefonnummer wurde nicht gefunden."
+                error_message = "The contact with this phone number was not found."
                 error_response = jsonify({"error": error_message, "success": False})
                 
                 print(f"=== OUTGOING RESPONSE FROM /manage-contacts (search error) ===")
@@ -513,12 +513,12 @@ def manage_contacts_endpoint():
             
             contact_info = (
                 f"Contact ID: {contact.get('id')}\n"
-                f"Vorname: {contact.get('firstName')}\n"
-                f"Nachname: {contact.get('lastName')}\n"
-                f"Telefon: {contact.get('phone')}\n"
+                f"First Name: {contact.get('firstName')}\n"
+                f"Last Name: {contact.get('lastName')}\n"
+                f"Phone: {contact.get('phone')}\n"
             )
 
-            success_message = f"Hier sind die Profilinformationen:\n{contact_info}"
+            success_message = f"Here is the profile information:\n{contact_info}"
             response = jsonify({"success": True, "message": success_message, "contact": contact})
             
             print(f"=== OUTGOING RESPONSE FROM /manage-contacts (search success) ===")
@@ -539,7 +539,7 @@ def manage_contacts_endpoint():
             return error_response, 400
         
     except ContactExistsError:
-        error_message = "Dieser Kontakt existiert bereits in der Datenbank. Bitte verwenden Sie das Tool search_contact, um dieses spezifische Profil in der Datenbank zu suchen."
+        error_message = "This contact already exists in the database. Please use the search_contact tool to find this specific profile in the database."
         error_response = jsonify({"error": error_message, "success": False})
         
         print(f"=== OUTGOING EXCEPTION RESPONSE FROM /manage-contacts (ContactExistsError) ===")
@@ -562,25 +562,23 @@ def manage_contacts_endpoint():
 @app.route("/check-availability", methods=["POST"])
 def check_availability_endpoint():
     """
-    Checks calendar availability for a service on a given date.
-    
+    Checks calendar availability on a given date.
+
     Expected JSON parameters:
     - date: ISO formatted date string
-    - service: Service cluster name
     """
     try:
         data = request.get_json()
         print(f"=== INCOMING DATA TO /check-availability ===")
         print(data)
         print(f"========================================")
-        
+
         date_string = data.get("date")
-        service_cluster = data.get("service")
 
-        logger.info(f"Processing request for service '{service_cluster}' on date '{date_string}'")
+        logger.info(f"Processing request for date '{date_string}'")
 
-        if not date_string or not service_cluster:
-            error_message = "Missing 'date' or 'service' in request."
+        if not date_string:
+            error_message = "Missing 'date' in request."
             logger.error(error_message)
             return jsonify({"error": error_message, "success": False}), 400
 
@@ -596,15 +594,10 @@ def check_availability_endpoint():
             logger.error(f"{error_message}. Error: {str(e)}")
             return jsonify({"error": error_message, "success": False}), 400
             
-        calendar_id = config.GHL_CALENDAR_MAP.get(service_cluster)
-        
-        if not calendar_id:
-            error_message = f"Invalid service cluster: {service_cluster}"
-            logger.error(error_message)
-            return jsonify({"error": error_message, "success": False}), 400
+        calendar_id = config.GHL_CALENDAR_ID
 
         # Loop up to 3 days to find slots
-        final_message = "Leider sind an diesem Tag und den darauffolgenden zwei Tagen keine verfügbaren Termine vorhanden."  # Default message
+        final_message = "Unfortunately, there are no available appointments on this day or the following two days."  # Default message
         for day_offset in range(3):
             check_date = target_date + datetime.timedelta(days=day_offset)
             
@@ -629,9 +622,9 @@ def check_availability_endpoint():
                 formatted_date = format_date_for_vapi(check_date.strftime('%Y-%m-%d'))
                 
                 if day_offset == 0:
-                    final_message = f"Dies sind alle verfügbaren Termine für {formatted_date}:\n{formatted_slots_12hr}"
+                    final_message = f"These are all available appointments for {formatted_date}:\n{formatted_slots_12hr}"
                 else:
-                    final_message = f"Es gab keine verfügbaren Termine am gewünschten Tag. Hier sind jedoch die verfügbaren Termine für den {formatted_date}:\n{formatted_slots_12hr}"
+                    final_message = f"There were no available appointments on the requested day. However, here are the available appointments for {formatted_date}:\n{formatted_slots_12hr}"
                 break  # Exit the loop once slots are found
 
         logger.info(f"Final result: {final_message}")
@@ -658,9 +651,8 @@ def check_availability_endpoint():
 def book_appointment_endpoint():
     """
     Books an appointment in GHL.
-    
+
     Expected JSON parameters:
-    - cluster: Service cluster name
     - title: Appointment title
     - startTime: ISO start time
     - endTime: ISO end time
@@ -673,13 +665,12 @@ def book_appointment_endpoint():
         print(f"=== INCOMING DATA TO /book-appointment ===")
         print(data)
         print(f"=====================================")
-        
+
         logger.info(f"--- RAW REQUEST BODY FOR /book-appointment ---")
         logger.info(data)
         logger.info(f"-------------------------------------------")
-      
+
         # Extract booking parameters
-        cluster = data.get("cluster")
         title = data.get("title")
         start_time = data.get("startTime")
         end_time = data.get("endTime")
@@ -687,19 +678,15 @@ def book_appointment_endpoint():
         first_name = data.get("first_name")
         phone = data.get("phone")
 
-        logger.info(f"Processing request for booking appointment: {title} in {cluster}")
+        logger.info(f"Processing request for booking appointment: {title}")
 
         # Validate required parameters
-        if not all([cluster, title, start_time, end_time, contact_id]):
-            error_message = "Missing required booking parameters: 'cluster', 'title', 'startTime', 'endTime', or 'contact_id'"
+        if not all([title, start_time, end_time, contact_id]):
+            error_message = "Missing required booking parameters: 'title', 'startTime', 'endTime', or 'contact_id'"
             logger.error(error_message)
             return jsonify({"error": error_message, "success": False}), 400
 
-        calendar_id = config.GHL_CALENDAR_MAP.get(cluster)
-        if not calendar_id:
-            error_message = f"Invalid service cluster: {cluster}"
-            logger.error(error_message)
-            return jsonify({"error": error_message, "success": False}), 400
+        calendar_id = config.GHL_CALENDAR_ID
 
         # Book the appointment
         booking_res = ghl_client.book_appointment(
@@ -711,43 +698,27 @@ def book_appointment_endpoint():
         )
         print(f"Booking response: {booking_res}")
 
-        # Only create task if booking was successful (not 400 or other error codes)
-        if booking_res.status_code == 201 and cluster == "Cluster 4":
-            due_date = (datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=2))) + datetime.timedelta(seconds=5)).isoformat()
-            task_title = f"NOTFALLTERMIN! Rufen Sie {first_name or 'Kunde'} an."
-            task_body = (
-            f"{first_name} hat einen Rückruf angefordert.\n"
-            f"Telefonnummer: {phone}\n"
-            f"Grund für den Rückruf: {title}"
-        )
-            ghl_client.create_task(contact_id, task_title, task_body, due_date, config.GHL_ASSIGNED_USER_ID)
-
         if booking_res.status_code != 201:
-            error_message = "Der von Ihnen gewählte Termin ist nicht mehr verfügbar."
+            error_message = "The appointment slot you selected is no longer available."
             return jsonify({"error": error_message, "success": False}), 400
-        
+
         # Extract event ID from successful booking response
         booking_data = booking_res.json()
         event_id = booking_data.get("id") or booking_data.get("eventId") or "N/A"
-        
+
         # Prepare detailed booking information
         booking_details = {
             "event_id": event_id,
             "contact_id": contact_id,
-            "cluster": cluster,
             "title": title,
             "start_time": start_time,
             "end_time": end_time,
             "first_name": first_name or "N/A",
             "phone": phone or "N/A"
         }
-        
-        # Return success message based on cluster
-        if cluster == "Cluster 4":
-            success_message = f"Der Termin wurde erfolgreich vereinbart. Einer unserer Mitarbeiter wird sich bezüglich dieses Termins mit Ihnen in Verbindung setzen."
-        else:
-            success_message = f"Der Termin wurde erfolgreich gebucht."
-            
+
+        success_message = "The appointment was successfully booked."
+
         response = jsonify({
             "success": True, 
             "message": success_message, 
@@ -813,11 +784,11 @@ def request_callback_endpoint():
             contact_id_to_use = config.GHL_UNASSIGNED_CONTACT_ID
             logger.info(f"No contact found. Using unassigned contact ID: {contact_id_to_use}")
 
-        task_title = f"Rückruf angefordert: {first_name}."
+        task_title = f"Callback requested: {first_name}."
         task_body = (
-            f"{first_name} hat einen Rückruf angefordert.\n"
-            f"Telefonnummer: {phone}\n"
-            f"Grund für den Rückruf: {reason}"
+            f"{first_name} has requested a callback.\n"
+            f"Phone number: {phone}\n"
+            f"Reason for callback: {reason}"
         )
 
         due_date = (datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=2))) + datetime.timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%S%z")
@@ -907,7 +878,7 @@ def check_existing_appointment_endpoint():
                     continue
         
         if not filtered_appointments:
-            final_message = "Dieser Kontakt hat keine zukünftigen Termine."
+            final_message = "This contact has no upcoming appointments."
         else:
             # Format appointments information with only the specified fields
             appointment_details = []
@@ -942,18 +913,18 @@ def check_existing_appointment_endpoint():
                 
                 appointment_info = (
                     f"Event ID: {event_id}\n"
-                    f"Titel: {title}\n"
-                    f"Startzeit: {formatted_start}\n"
-                    f"Endzeit: {formatted_end}\n"
+                    f"Title: {title}\n"
+                    f"Start Time: {formatted_start}\n"
+                    f"End Time: {formatted_end}\n"
                     f"Status: {status}"
                 )
                 appointment_details.append(appointment_info)
             
             if len(filtered_appointments) == 1:
-                final_message = f"Dieser Kontakt hat einen zukünftigen Termin:\n\n{appointment_details[0]}"
+                final_message = f"This contact has one upcoming appointment:\n\n{appointment_details[0]}"
             else:
                 appointments_text = "\n\n".join(appointment_details)
-                final_message = f"Dieser Kontakt hat {len(filtered_appointments)} zukünftige Termine:\n\n{appointments_text}"
+                final_message = f"This contact has {len(filtered_appointments)} upcoming appointments:\n\n{appointments_text}"
 
         logger.info(f"Final result: {final_message}")
         response_payload = {
@@ -974,12 +945,11 @@ def check_existing_appointment_endpoint():
 def reschedule_appointment_endpoint():
     """
     Reschedules an existing appointment.
-    
+
     Expected JSON parameters:
     - event_id: Event ID to reschedule
     - startTime: New start time (ISO format)
     - endTime: New end time (ISO format)
-    - cluster: Service cluster name (optional)
     - title: New title (optional)
     """
     try:
@@ -987,14 +957,13 @@ def reschedule_appointment_endpoint():
         logger.info(f"--- RAW REQUEST BODY FOR /reschedule-appointment ---")
         logger.info(data)
         logger.info(f"---------------------------------------------------")
-        
+
         # Extract required parameters
         event_id = data.get("event_id")
         start_time = data.get("startTime")
         end_time = data.get("endTime")
-        
+
         # Extract optional parameters
-        cluster = data.get("cluster")
         title = data.get("title")
 
         logger.info(f"Processing request for rescheduling appointment: {event_id}")
@@ -1005,14 +974,8 @@ def reschedule_appointment_endpoint():
             logger.error(error_message)
             return jsonify({"error": error_message, "success": False}), 400
 
-        # Map cluster to actual calendar ID if provided
-        calendar_id = None
-        if cluster:
-            calendar_id = config.GHL_CALENDAR_MAP.get(cluster)
-            if not calendar_id:
-                error_message = f"Invalid service cluster: {cluster}"
-                logger.error(error_message)
-                return jsonify({"error": error_message, "success": False}), 400
+        # Always use the single configured calendar ID
+        calendar_id = config.GHL_CALENDAR_ID
 
         # Reschedule the appointment
         reschedule_response = ghl_client.reschedule_appointment(
@@ -1026,7 +989,7 @@ def reschedule_appointment_endpoint():
         logger.info(f"Reschedule response status: {reschedule_response.status_code}")
 
         if reschedule_response.status_code != 200:
-            error_message = "Der Termin konnte nicht umgeplant werden. Möglicherweise ist der gewählte Zeitslot nicht verfügbar oder der Termin existiert nicht mehr."
+            error_message = "The appointment could not be rescheduled. The selected time slot may not be available, or the appointment no longer exists."
             return jsonify({"error": error_message, "success": False}), 400
         
         # Prepare success message with details
@@ -1036,12 +999,10 @@ def reschedule_appointment_endpoint():
             "new_end_time": end_time
         }
         
-        if cluster:
-            reschedule_details["new_cluster"] = cluster
         if title:
             reschedule_details["new_title"] = title
             
-        success_message = f"Der Termin wurde erfolgreich umgeplant."
+        success_message = f"The appointment was successfully rescheduled."
         
         logger.info(f"Final result: Appointment rescheduled successfully")
         response_payload = {
@@ -1084,7 +1045,7 @@ def cancel_appointment_endpoint():
         response = ghl_client.delete_appointment(event_id)
         
         if response.status_code == 200:
-            success_message = f"Der Termin wurde erfolgreich storniert."
+            success_message = f"The appointment was successfully canceled."
             logger.info(f"Appointment canceled successfully. Event ID: {event_id}")
             response_payload = {
                 "success": True,
@@ -1093,7 +1054,7 @@ def cancel_appointment_endpoint():
             }
             return jsonify(response_payload)
         else:
-            error_message = f"Fehler beim Stornieren des Termins. Event ID: {event_id}. Status: {response.status_code}"
+            error_message = f"Error canceling the appointment. Event ID: {event_id}. Status: {response.status_code}"
             logger.error(f"Failed to cancel appointment. Event ID: {event_id}, Status: {response.status_code}, Response: {response.text}")
             return jsonify({"error": error_message, "success": False}), 400
         
@@ -1159,9 +1120,8 @@ def get_availability_with_date_endpoint():
     
     Expected JSON parameters:
     - date_query: Natural language date query (e.g., "tomorrow", "Monday", "next Friday", "as soon as possible")
-    - service: Service cluster name 
     - current_date_iso: Current date in ISO format for date resolution reference
-    
+
     Returns: JSON with formatted slots data
     """
     import time
@@ -1180,23 +1140,17 @@ def get_availability_with_date_endpoint():
         
         # Extract parameters directly from JSON
         date_query = data.get("date_query")
-        service = data.get("service")
         current_date_iso = data.get("current_date_iso")
-        
+
         step1_end = time.time()
         print(f"⏱️  STEP 1 - Parse request data: {(step1_end - step1_start) * 1000:.2f}ms")
 
-        logger.info(f"Processing request for getting availability with date: '{date_query}', service: '{service}', current date: '{current_date_iso}'")
+        logger.info(f"Processing request for getting availability with date: '{date_query}', current date: '{current_date_iso}'")
 
         # Step 2: Validate parameters
         step2_start = time.time()
         if not date_query:
             error_message = "Missing required parameter: 'date_query'"
-            logger.error(error_message)
-            return jsonify({"error": error_message, "success": False}), 400
-            
-        if not service:
-            error_message = "Missing required parameter: 'service'"
             logger.error(error_message)
             return jsonify({"error": error_message, "success": False}), 400
 
@@ -1211,7 +1165,6 @@ def get_availability_with_date_endpoint():
         step3_start = time.time()
         availability_result = ghl_client.get_free_slots_with_date_resolution(
             date_query=date_query,
-            service=service,
             current_date_iso=current_date_iso
         )
         step3_end = time.time()
@@ -1351,7 +1304,6 @@ def manage_appointment_endpoint():
 def handle_book_appointment(data: dict):
     """Handle booking a new appointment"""
     # Extract booking parameters
-    cluster = data.get("cluster")
     title = data.get("title")
     start_time = data.get("startTime")
     end_time = data.get("endTime")
@@ -1359,19 +1311,15 @@ def handle_book_appointment(data: dict):
     first_name = data.get("first_name")
     phone = data.get("phone")
 
-    logger.info(f"Processing booking for: {title} in {cluster}")
+    logger.info(f"Processing booking for: {title}")
 
     # Validate required parameters
-    if not all([cluster, title, start_time, end_time, contact_id]):
-        error_message = "Missing required booking parameters: 'cluster', 'title', 'startTime', 'endTime', or 'contact_id'"
+    if not all([title, start_time, end_time, contact_id]):
+        error_message = "Missing required booking parameters: 'title', 'startTime', 'endTime', or 'contact_id'"
         logger.error(error_message)
         return jsonify({"error": error_message, "success": False}), 400
 
-    calendar_id = config.GHL_CALENDAR_MAP.get(cluster)
-    if not calendar_id:
-        error_message = f"Invalid service cluster: {cluster}"
-        logger.error(error_message)
-        return jsonify({"error": error_message, "success": False}), 400
+    calendar_id = config.GHL_CALENDAR_ID
 
     # Book the appointment
     booking_res = ghl_client.book_appointment(
@@ -1382,51 +1330,27 @@ def handle_book_appointment(data: dict):
         title=title
     )
 
-    # Only create task if booking was successful and it's emergency cluster
-    if booking_res.status_code == 201 and cluster == "Cluster 4":
-        due_date = (datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=2))) + datetime.timedelta(seconds=5)).isoformat()
-        task_title = f"NOTFALLTERMIN! Rufen Sie {first_name or 'Kunde'} an."
-        task_body = (
-            f"📞 NOTFALL - SOFORT ANRUFEN!\n\n"
-            f"Kunde: {first_name or 'Unbekannt'}\n"
-            f"Telefon: {phone or 'Nicht verfügbar'}\n"
-            f"Terminzeit: {start_time}\n\n"
-            f"⚠️ Dies ist ein Notfalltermin - bitte umgehend kontaktieren!"
-        )
-        
-        try:
-            ghl_client.create_task(
-                contact_id=contact_id,
-                title=task_title,
-                description=task_body,
-                due_date=due_date,
-                assignedTo=config.GHL_ASSIGNED_USER_ID
-            )
-            logger.info(f"Emergency task created for contact {contact_id}")
-        except Exception as task_error:
-            logger.error(f"Error creating emergency task: {str(task_error)}")
-
     if booking_res.status_code == 201:
         # Format the date and time
         try:
             if start_time and end_time:
                 start_dt = datetime.datetime.fromisoformat(start_time.replace('Z', '+00:00'))
                 end_dt = datetime.datetime.fromisoformat(end_time.replace('Z', '+00:00'))
-                
+
                 formatted_date = format_date_for_vapi(start_dt.strftime('%Y-%m-%d'))
                 formatted_start_time = format_time_for_vapi(start_dt.strftime('%H:%M'))
                 formatted_end_time = format_time_for_vapi(end_dt.strftime('%H:%M'))
-                
-                success_message = f"Der Termin wurde erfolgreich gebucht!\n\nTermindetails:\n📅 Datum: {formatted_date}\n⏰ Uhrzeit: {formatted_start_time} - {formatted_end_time}\n🔧 Service: {title}\n📍 Bereich: {cluster}"
+
+                success_message = f"The appointment was successfully booked!\n\nAppointment details:\n📅 Date: {formatted_date}\n⏰ Time: {formatted_start_time} - {formatted_end_time}\n🔧 Service: {title}"
             else:
-                success_message = f"Der Termin wurde erfolgreich gebucht!\n\nTermindetails:\n🔧 Service: {title}\n📍 Bereich: {cluster}"
+                success_message = f"The appointment was successfully booked!\n\nAppointment details:\n🔧 Service: {title}"
         except:
             # Fallback to original format if parsing fails
-            success_message = f"Der Termin wurde erfolgreich gebucht!\n\nTermindetails:\n🔧 Service: {title}\n📍 Bereich: {cluster}"
-            
+            success_message = f"The appointment was successfully booked!\n\nAppointment details:\n🔧 Service: {title}"
+
         return jsonify({"success": True, "message": success_message})
     else:
-        error_message = f"Fehler beim Buchen des Termins. Status: {booking_res.status_code}"
+        error_message = f"Error booking the appointment. Status: {booking_res.status_code}"
         logger.error(f"Booking failed. Status: {booking_res.status_code}, Response: {booking_res.text}")
         return jsonify({"error": error_message, "success": False}), 400
 
@@ -1436,9 +1360,8 @@ def handle_reschedule_appointment(data: dict):
     event_id = data.get("eventId")
     start_time = data.get("startTime")
     end_time = data.get("endTime")
-    
+
     # Extract optional parameters
-    cluster = data.get("cluster")
     title = data.get("title")
 
     logger.info(f"Processing reschedule for appointment: {event_id}")
@@ -1449,14 +1372,8 @@ def handle_reschedule_appointment(data: dict):
         logger.error(error_message)
         return jsonify({"error": error_message, "success": False}), 400
 
-    # Map cluster to actual calendar ID if provided
-    calendar_id = None
-    if cluster:
-        calendar_id = config.GHL_CALENDAR_MAP.get(cluster)
-        if not calendar_id:
-            error_message = f"Invalid service cluster: {cluster}"
-            logger.error(error_message)
-            return jsonify({"error": error_message, "success": False}), 400
+    # Always use the single configured calendar ID
+    calendar_id = config.GHL_CALENDAR_ID
 
     # Reschedule the appointment
     reschedule_response = ghl_client.reschedule_appointment(
@@ -1478,15 +1395,15 @@ def handle_reschedule_appointment(data: dict):
                 formatted_start_time = format_time_for_vapi(start_dt.strftime('%H:%M'))
                 formatted_end_time = format_time_for_vapi(end_dt.strftime('%H:%M'))
                 
-                success_message = f"Der Termin wurde erfolgreich verschoben!\n\nNeue Termindetails:\n📅 Datum: {formatted_date}\n⏰ Uhrzeit: {formatted_start_time} - {formatted_end_time}\n🆔 Event ID: {event_id}"
+                success_message = f"The appointment was successfully rescheduled!\n\nNew appointment details:\n📅 Date: {formatted_date}\n⏰ Time: {formatted_start_time} - {formatted_end_time}\n🆔 Event ID: {event_id}"
             else:
-                success_message = f"Der Termin wurde erfolgreich verschoben!\n🆔 Event ID: {event_id}"
+                success_message = f"The appointment was successfully rescheduled!\n🆔 Event ID: {event_id}"
         except:
-            success_message = f"Der Termin wurde erfolgreich verschoben!\n🆔 Event ID: {event_id}"
-            
+            success_message = f"The appointment was successfully rescheduled!\n🆔 Event ID: {event_id}"
+
         return jsonify({"success": True, "message": success_message})
     else:
-        error_message = f"Fehler beim Verschieben des Termins. Event ID: {event_id}. Status: {reschedule_response.status_code}"
+        error_message = f"Error rescheduling the appointment. Event ID: {event_id}. Status: {reschedule_response.status_code}"
         logger.error(f"Failed to reschedule appointment. Event ID: {event_id}, Status: {reschedule_response.status_code}, Response: {reschedule_response.text}")
         return jsonify({"error": error_message, "success": False}), 400
 
@@ -1505,11 +1422,11 @@ def handle_cancel_appointment(data: dict):
     response = ghl_client.delete_appointment(event_id)
     
     if response.status_code == 200:
-        success_message = f"Der Termin wurde erfolgreich storniert.\n\nEvent ID: {event_id}"
+        success_message = f"The appointment was successfully canceled.\n\nEvent ID: {event_id}"
         logger.info(f"Appointment canceled successfully. Event ID: {event_id}")
         return jsonify({"success": True, "message": success_message})
     else:
-        error_message = f"Fehler beim Stornieren des Termins. Event ID: {event_id}. Status: {response.status_code}"
+        error_message = f"Error canceling the appointment. Event ID: {event_id}. Status: {response.status_code}"
         logger.error(f"Failed to cancel appointment. Event ID: {event_id}, Status: {response.status_code}, Response: {response.text}")
         return jsonify({"error": error_message, "success": False}), 400
 
@@ -1523,9 +1440,6 @@ def handle_get_appointments(data: dict):
         error_message = "Missing required parameter: 'contact_id'"
         logger.error(error_message)
         return jsonify({"error": error_message, "success": False}), 400
-
-    # Create reverse mapping from calendar ID to cluster name
-    calendar_to_cluster = {v: k for k, v in config.GHL_CALENDAR_MAP.items() if v is not None}
 
     # Get existing appointments for the contact
     appointments_result = ghl_client.get_contact_appointments(contact_id)
@@ -1562,16 +1476,12 @@ def handle_get_appointments(data: dict):
                 continue
 
     if filtered_appointments:
-        appointments_text = f"Bestehende Termine für Contact ID {contact_id}:\n\n"
+        appointments_text = f"Existing appointments for Contact ID {contact_id}:\n\n"
         for i, appt in enumerate(filtered_appointments, 1):
-            title = appt.get("title", "Unbekannter Service")
-            start_time = appt.get("startTime", "Unbekannte Zeit")
-            event_id = appt.get("id", "Unbekannte ID")
-            calendar_id = appt.get("calendarId", "")
-            
-            # Map calendar ID to cluster name
-            cluster = calendar_to_cluster.get(calendar_id, "Unbekannter Cluster")
-            
+            title = appt.get("title", "Unknown Service")
+            start_time = appt.get("startTime", "Unknown Time")
+            event_id = appt.get("id", "Unknown ID")
+
             # Format start time
             formatted_start_time = start_time
             try:
@@ -1591,9 +1501,9 @@ def handle_get_appointments(data: dict):
             except Exception as e:
                 logger.error(f"Error formatting start time: {str(e)}")
             
-            appointments_text += f"{i}. Appointment Title: {title}\n   📅 Start Time: {formatted_start_time}\n   🆔 Event ID: {event_id}\n   📍 Cluster: {cluster}\n\n"
+            appointments_text += f"{i}. Appointment Title: {title}\n   📅 Start Time: {formatted_start_time}\n   🆔 Event ID: {event_id}\n\n"
     else:
-        appointments_text = f"Keine zukünftigen Termine für Contact ID {contact_id} gefunden."
+        appointments_text = f"No upcoming appointments found for Contact ID {contact_id}."
 
     return jsonify({"success": True, "appointments": appointments_text})
 

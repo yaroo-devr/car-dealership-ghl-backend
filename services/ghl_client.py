@@ -561,24 +561,20 @@ def delete_appointment(event_id: str) -> requests.Response:
         logger.error(f"Error deleting appointment: {str(e)}")
         raise
 
-def get_free_slots_with_date_resolution(date_query: str, service: str, current_date_iso: str) -> Dict[str, Any]:
+def get_free_slots_with_date_resolution(date_query: str, current_date_iso: str) -> Dict[str, Any]:
     """
-    Get available appointment slots for a calendar with date resolution
-    This function combines date resolution with calendar availability checking.
+    Get available appointment slots for the single configured calendar with date resolution.
     Returns slots for the target date + next 2 days (3 days total) in single API call.
-    
+
     Args:
         date_query: Natural language date query (e.g., "tomorrow", "Monday", "next Friday")
-        service: Service cluster name to get the calendar ID from config
         current_date_iso: Current date in ISO format for date resolution reference
-    
+
     Returns:
         Dict containing:
         - free_slots: Available time slots from the calendar API for 3 days
         - resolved_date: The resolved date in YYYY-MM-DD format
         - day_name: Day name of the resolved date
-        - service: The service cluster name
-        - calendar_id: The calendar ID used
     """
     import time
     from services import openai_client
@@ -603,11 +599,9 @@ def get_free_slots_with_date_resolution(date_query: str, service: str, current_d
         step2_end = time.time()
         print(f"⏱️  GHL STEP 2 - Parse resolved date: {(step2_end - step2_start) * 1000:.2f}ms")
         
-        # Step 3: Get calendar ID from service cluster
+        # Step 3: Use the single configured calendar ID
         step3_start = time.time()
-        calendar_id = config.GHL_CALENDAR_MAP.get(service)
-        if not calendar_id:
-            raise ValueError(f"Invalid service cluster: {service}")
+        calendar_id = config.GHL_CALENDAR_ID
         step3_end = time.time()
         print(f"⏱️  GHL STEP 3 - Get calendar ID: {(step3_end - step3_start) * 1000:.2f}ms")
         
@@ -655,7 +649,7 @@ def get_free_slots_with_date_resolution(date_query: str, service: str, current_d
         print(f"   - GHL Calendar API: {(step5_end - step5_start) * 1000:.2f}ms ({((step5_end - step5_start) / (end_total - start_total) * 100):.1f}%)")
         print(f"   - Prepare response: {(step6_end - step6_start) * 1000:.2f}ms ({((step6_end - step6_start) / (end_total - start_total) * 100):.1f}%)")
         
-        logger.info(f"Successfully retrieved free slots for {resolved_date_str} ({day_name}) + next 2 days - Service: {service}")
+        logger.info(f"Successfully retrieved free slots for {resolved_date_str} ({day_name}) + next 2 days")
         return response
         
     except Exception as e:

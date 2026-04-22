@@ -1,5 +1,5 @@
 from openai import OpenAI
-from config import OPENAI_API_KEY, GHL_CALENDAR_MAP
+from config import OPENAI_API_KEY
 import logging
 from typing import Dict, Any
 
@@ -222,74 +222,3 @@ Examples:
             
         logger.error(f"Error formatting availability: {str(e)}")
         return "null"  # Fallback
-
-def get_calendar_id_from_cluster(service_cluster: str) -> str:
-    """
-    Map service cluster to corresponding GHL Calendar ID
-    Acts as logical router for different service types
-    """
-    # Use the calendar mapping from config
-    calendar_id = GHL_CALENDAR_MAP.get(service_cluster, GHL_CALENDAR_MAP.get("Cluster 1"))
-    
-    if calendar_id:
-        logger.info(f"Mapped cluster '{service_cluster}' to calendar '{calendar_id}'")
-        return calendar_id
-    
-    # Fallback to OpenAI if mapping not found in config
-    import time
-    
-    # Start timing for the OpenAI API call
-    api_start = time.time()
-    print(f"🤖📍 START OpenAI Calendar ID Mapping API call for '{service_cluster}'")
-    
-    system_prompt = f"""You are a service routing assistant for a plumbing company. Your task is to map service clusters to the appropriate calendar IDs.
-
-Service Clusters and their Calendar IDs:
-{GHL_CALENDAR_MAP}
-
-Return ONLY the calendar ID string for the given cluster.
-If cluster is not recognized, return "{GHL_CALENDAR_MAP.get('Cluster 1', 'cal_regular_123456')}" as default.
-"""
-
-    user_prompt = f"Service cluster: {service_cluster}"
-    
-    try:
-        # Time the actual OpenAI API request
-        request_start = time.time()
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
-            ],
-            max_tokens=50,
-            temperature=0.1
-        )
-        request_end = time.time()
-        print(f"⏱️  HTTP REQUEST to OpenAI Calendar Mapping: {(request_end - request_start) * 1000:.2f}ms")
-        
-        # Time the response processing
-        process_start = time.time()
-        calendar_id = response.choices[0].message.content.strip()
-        process_end = time.time()
-        print(f"⏱️  Response processing: {(process_end - process_start) * 1000:.2f}ms")
-        
-        # Calculate total API call time
-        api_end = time.time()
-        total_api_time = (api_end - api_start) * 1000
-        print(f"🤖📍 TOTAL OPENAI CALENDAR MAPPING API CALL TIME: {total_api_time:.2f}ms")
-        
-        logger.info(f"AI mapped cluster '{service_cluster}' to calendar '{calendar_id}'")
-        return calendar_id
-        
-    except Exception as e:
-        # Calculate time up to error
-        if 'api_start' in locals():
-            api_error_time = time.time()
-            total_error_time = (api_error_time - api_start) * 1000
-            print(f"❌ OPENAI CALENDAR MAPPING ERROR after {total_error_time:.2f}ms: {str(e)}")
-        else:
-            print(f"❌ OPENAI CALENDAR MAPPING ERROR (timing not available): {str(e)}")
-            
-        logger.error(f"Error mapping cluster to calendar: {str(e)}")
-        return GHL_CALENDAR_MAP.get("Cluster 1", "cal_regular_123456")  # Default fallback

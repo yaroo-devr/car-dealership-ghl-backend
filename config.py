@@ -12,10 +12,5 @@ GHL_UNASSIGNED_CONTACT_ID = os.getenv("GHL_UNASSIGNED_CONTACT_ID")
 # OpenAI Configuration
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
-# Calendar mapping for different service clusters
-GHL_CALENDAR_MAP = {
-    "Cluster 1": os.getenv("GHL_CALENDAR_CLUSTER_1"),
-    "Cluster 2": os.getenv("GHL_CALENDAR_CLUSTER_2"),
-    "Cluster 3": os.getenv("GHL_CALENDAR_CLUSTER_3"),
-    "Cluster 4": os.getenv("GHL_CALENDAR_CLUSTER_4"),
-}
+# Single GHL Calendar ID used for all appointment operations
+GHL_CALENDAR_ID = os.getenv("GHL_CALENDAR_ID")

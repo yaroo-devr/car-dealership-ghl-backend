@@ -35,19 +35,15 @@ class SearchContactRequest(BaseModel):
 
 class BookAppointmentArgs(BaseModel):
     contact_id: str
-    cluster: str
     startTime: str
     endTime: str
     first_name: str
     title: str  # Title for the appointment
-    # device_type: Optional[str] = None
-    # device_manufacturer: Optional[str] = None
 
 class CallPayload(BaseModel):
     transcript: str
 
 class BookAppointmentPayload(BaseModel):
-    cluster: str
     title: str
     startTime: str
     endTime: str
@@ -55,8 +51,6 @@ class BookAppointmentPayload(BaseModel):
     first_name: Optional[str] = None
     phone: Optional[str] = None
     reason: Optional[str] = None
-    # device_type: Optional[str] = None
-    # device_manufacturer: Optional[str] = None
 
 class RequestCallbackRequest(BaseModel):
     first_name: str
@@ -79,7 +73,6 @@ class UnifiedAppointmentRequest(BaseModel):
     eventType: str  # "book", "reschedule", "cancel", "get"
     
     # Booking parameters
-    cluster: Optional[str] = None
     title: Optional[str] = None
     startTime: Optional[str] = None
     endTime: Optional[str] = None
